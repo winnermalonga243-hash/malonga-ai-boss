@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --color-noir: #08080a;
+  --color-carte: #121216;
+  --color-or: #d4af37;
+  --color-electrique: #2e8bff;
+}
+
+body { background: var(--color-noir); color: #fff; }
+
+@layer components {
+  .carte { @apply rounded-2xl border border-white/10 bg-carte p-5; }
+  .champ { @apply w-full rounded-lg border border-white/15 bg-noir px-3 py-2.5 outline-none focus:border-electrique; }
+  .bouton { @apply inline-block rounded-lg bg-or px-4 py-2.5 text-center font-semibold text-noir transition hover:brightness-110; }
+  .lien { @apply text-electrique underline-offset-4 hover:underline; }
+}
