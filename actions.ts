@@ -1,28 +1,55 @@
+
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, supabaseServer } from "@/lib/supabase";
 
-const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-const back = (path: string, message: string): never => redirect(`${path}?m=${encodeURIComponent(message)}`);
+const text = (f: FormData, k: string) =>
+  String(f.get(k) ?? "").trim();
+
+const back = (path: string, message: string): never =>
+  redirect(`${path}?m=${encodeURIComponent(message)}`);
+
+const validId = (id: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+const statuses = ["prospect", "contacte", "interesse", "client", "perdu"];
 
 export async function signIn(form: FormData) {
   const db = await supabaseServer();
-  const { error } = await db.auth.signInWithPassword({ email: text(form, "email"), password: String(form.get("password")) });
-  if (error) back("/connexion", "Connexion impossible : vérifiez l'email, le mot de passe et la confirmation de votre adresse.");
+
+  const { error } = await db.auth.signInWithPassword({
+    email: text(form, "email"),
+    password: String(form.get("password") ?? ""),
+  });
+
+  if (error) {
+    back("/connexion", "Connexion impossible. Vérifiez vos identifiants.");
+  }
+
   redirect("/dashboard");
 }
 
 export async function signUp(form: FormData) {
   const db = await supabaseServer();
+
   const { data, error } = await db.auth.signUp({
     email: text(form, "email"),
-    password: String(form.get("password")),
-    options: { data: { full_name: text(form, "full_name") } },
+    password: String(form.get("password") ?? ""),
+    options: {
+      data: { full_name: text(form, "full_name") },
+    },
   });
-  if (error) back("/inscription", "Inscription impossible. Vérifiez l'email et utilisez au moins 8 caractères.");
-  if (!data.session) back("/connexion", "Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.");
+
+  if (error) {
+    back("/inscription", "Inscription impossible. Vérifiez vos informations.");
+  }
+
+  if (!data.session) {
+    back("/connexion", "Vérifiez votre boîte mail pour confirmer votre adresse.");
+  }
+
   redirect("/dashboard");
 }
 
@@ -33,40 +60,77 @@ export async function signOut() {
 }
 
 export async function addContact(form: FormData) {
-  const { db, orgId } = await requireUser();
-  const optional = (k: string) => text(form, k) || null;
-  const { error } = await db.from("contacts").insert({
+  const { db, user, orgId } = await requireUser();
+
+  const name = text(form, "name");
+
+  if (!name) {
+    back("/prospects", "Le nom est obligatoire.");
+  }
+
+  const { error } = await db.from("prospects").insert({
+    user_id: user.id,
     organization_id: orgId,
-    name: text(form, "name"),
-    source: text(form, "source"),
-    company: optional("company"),
-    phone: optional("phone"),
-    email: optional("email"),
-    city: optional("city"),
-    country: optional("country"),
-    sector: optional("sector"),
+    name,
+    email: text(form, "email") || null,
+    phone: text(form, "phone") || null,
+    company: text(form, "company") || null,
+    status: "prospect",
   });
-  if (error)
-    back("/prospects", error.message.includes("LIMITE_FORFAIT")
-      ? "Limite mensuelle de votre forfait atteinte."
-      : "Enregistrement impossible. Vérifiez le nom et la source.");
+
+  if (error) {
+    back("/prospects", "Enregistrement impossible. Vérifiez les informations.");
+  }
+
   revalidatePath("/prospects");
   revalidatePath("/dashboard");
 }
 
 export async function setStatus(form: FormData) {
-  const { db } = await requireUser();
-  const { error } = await db.from("contacts").update({ status: text(form, "status") }).eq("id", text(form, "id"));
-  if (error) back("/prospects", "Mise à jour impossible.");
+  const { db, user, orgId } = await requireUser();
+
+  const id = text(form, "id");
+  const status = text(form, "status");
+
+  if (!validId(id) || !statuses.includes(status)) {
+    back("/prospects", "Informations invalides.");
+  }
+
+  const { error } = await db
+    .from("prospects")
+    .update({ status })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("organization_id", orgId);
+
+  if (error) {
+    back("/prospects", "Mise à jour impossible.");
+  }
+
   revalidatePath("/prospects");
   revalidatePath("/dashboard");
 }
 
 export async function deleteContact(form: FormData) {
-  const { db } = await requireUser();
-  const { error } = await db.from("contacts").delete().eq("id", text(form, "id"));
-  if (error) back("/prospects", "Suppression impossible.");
+  const { db, user, orgId } = await requireUser();
+
+  const id = text(form, "id");
+
+  if (!validId(id)) {
+    back("/prospects", "Identifiant invalide.");
+  }
+
+  const { error } = await db
+    .from("prospects")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("organization_id", orgId);
+
+  if (error) {
+    back("/prospects", "Suppression impossible.");
+  }
+
   revalidatePath("/prospects");
   revalidatePath("/dashboard");
 }
-
