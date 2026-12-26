@@ -69,3 +69,4 @@ export async function deleteContact(form: FormData) {
   revalidatePath("/prospects");
   revalidatePath("/dashboard");
 }
+
