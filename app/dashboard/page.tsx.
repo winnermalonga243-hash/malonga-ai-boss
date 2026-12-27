@@ -1,0 +1,30 @@
+import Link from "next/link";
+import { requireUser } from "../../lib/supabase";
+import { signOut } from "../../actions";
+
+export default async function Dashboard() {
+  const { db, user, profile, orgId } = await requireUser();
+
+  const { count } = await db
+    .from("prospects")
+    .select("*", { count: "exact", head: true })
+    .eq("organization_id", orgId);
+
+  return (
+    <main style={{ maxWidth: 1100, margin: "40px auto", padding: 24 }}>
+      <h1>MALONGA AI BOSS</h1>
+      <p>Bienvenue, {profile.full_name || user.email}</p>
+
+      <section style={{ padding: 24, background: "#111c30", borderRadius: 16 }}>
+        <h2>Tableau de bord</h2>
+        <h3>Vos prospects</h3>
+        <p style={{ fontSize: 36 }}>{count ?? 0}</p>
+        <Link href="/prospects">Gérer mes prospects</Link>
+      </section>
+
+      <form action={signOut}>
+        <button type="submit">Se déconnecter</button>
+      </form>
+    </main>
+  );
+}
