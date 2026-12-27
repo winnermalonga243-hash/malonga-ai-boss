@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/supabase";
-import { Shell } from "../ui";
+import { Shell } from " ./ui.";
 
 const STATUS = { prospect: "Prospects", contacte: "Contactés", interesse: "Intéressés", client: "Clients", perdu: "Perdus" };
 
